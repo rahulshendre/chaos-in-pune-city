@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pune vote, design</title>
+<style>
+@font-face{font-family:Geist;src:url(Geist.ttf);font-weight:100 900}
+:root{--paper:#f2ede4;--ink:#12110f;--black:#000;--white:#f4f6fb;--soft:#a3a9ba;--green:#3cff9e;--amber:#ffb547;--red:#ff3355;--u:min(1vw,.5dvh)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--black);color:var(--white);font-family:Geist,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;text-align:left;cursor:pointer;touch-action:manipulation}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+body[data-s=wait] .wait,body[data-s=vote] .vote,body[data-s=done] .done,body[data-s=closed] .closed,body[data-s=login] .login,body[data-s=host] .host,body[data-s=winner] .winner{display:flex}
+
+.eyes{display:flex;gap:calc(var(--h)*.535);--h:calc(var(--u)*40)}
+.eyes i{width:calc(var(--h)*.4464);height:var(--h);border-radius:999px;background:currentColor;animation:blink 4.2s infinite}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%,96%{transform:scaleY(.04)}}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*13);text-align:center}
+.big{font-size:calc(var(--u)*9.4);font-weight:700;letter-spacing:-.045em;line-height:1.02;text-wrap:balance}
+.small{font-size:calc(var(--u)*4.7);color:var(--soft);line-height:1.35;margin-top:calc(var(--u)*3)}
+
+.vote h1{font-size:calc(var(--u)*11.6);font-weight:700;letter-spacing:-.05em;line-height:.96;padding:calc(var(--u)*2) 2px calc(var(--u)*6)}
+.cards{flex:1;display:grid;grid-template-rows:repeat(4,1fr);gap:12px;min-height:0}
+.card{display:flex;align-items:center;gap:calc(var(--u)*5);padding:0 calc(var(--u)*6);border-radius:calc(var(--u)*7.5);background:var(--paper);color:var(--ink);transition:transform .12s}
+.card:active{transform:scale(.97)}
+.card b{font-size:calc(var(--u)*15);font-weight:700;letter-spacing:-.06em;line-height:1;width:.62em;font-variant-numeric:tabular-nums}
+.card span{font-size:calc(var(--u)*6.5);font-weight:600;letter-spacing:-.03em;line-height:1.1}
+
+.done,.winner{background:var(--paper);color:var(--ink)}
+.done .small,.winner .small{color:#5d584f}
+.done .eyes i{animation:open .5s .28s cubic-bezier(.2,.8,.3,1) backwards,blink 3.4s 1.2s infinite}
+@keyframes open{from{transform:scaleY(.04)}}
+.done .center>div:last-child{animation:rise .5s .42s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.closed .eyes i{animation:none;transform:scaleY(.07)}
+
+.host header{display:flex;justify-content:space-between;align-items:baseline;padding:4px 2px calc(var(--u)*5)}
+.host header b{font-size:calc(var(--u)*13);font-weight:700;letter-spacing:-.05em;line-height:1}
+.host header b small{font-size:calc(var(--u)*5);font-weight:500;letter-spacing:-.01em;color:var(--soft);margin-left:8px}
+.live{display:flex;align-items:center;gap:8px;font-size:calc(var(--u)*4.6);font-weight:500;color:var(--green)}
+.live::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.rows{flex:1;display:grid;grid-template-rows:repeat(4,1fr);min-height:0}
+.row{display:grid;grid-template-columns:calc(var(--u)*11) 1fr auto;grid-template-rows:auto auto;align-content:center;column-gap:8px;row-gap:calc(var(--u)*2.6)}
+.row b{grid-row:1/3;font-size:calc(var(--u)*12);font-weight:700;letter-spacing:-.06em;line-height:1;align-self:center}
+.row span{font-size:calc(var(--u)*5);font-weight:500;letter-spacing:-.02em}
+.row em{font-style:normal;font-size:calc(var(--u)*5.6);font-weight:700;font-variant-numeric:tabular-nums}
+.row div{grid-column:2/4;height:calc(var(--u)*3.4);border-radius:99px;background:#22252e;overflow:hidden}
+.row div i{display:block;height:100%;width:calc(var(--p)*1%);border-radius:99px;background:var(--paper);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.row.lead b,.row.lead em{color:var(--amber)}.row.lead div i{background:var(--amber)}
+.btn{width:100%;height:calc(var(--u)*17);border-radius:calc(var(--u)*6);font-size:calc(var(--u)*6);font-weight:650;letter-spacing:-.025em;text-align:center;margin-top:calc(var(--u)*4);background:var(--paper);color:var(--ink)}
+.btn.go{background:var(--green);color:#04150c}.btn.stop{background:var(--red);color:#fff}
+.btn.quiet{background:none;color:var(--soft);height:calc(var(--u)*12);font-size:calc(var(--u)*4.8);font-weight:500;margin-top:4px}
+.winner .num{font-size:calc(var(--u)*78);font-weight:700;letter-spacing:-.07em;line-height:.8}
+.winner .btn{background:var(--ink);color:var(--paper)}
+.login form{width:100%;display:flex;flex-direction:column}
+.login input{font:inherit;font-size:20px;height:60px;border-radius:18px;border:1.5px solid #343846;background:#0b0d13;color:var(--white);padding:0 20px;outline:0}
+.login input:focus{border-color:var(--paper)}
+
+#grow{position:fixed;inset:0;background:var(--paper);z-index:9;display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body data-s="wait">
+<main class="screen wait"><div class="center"><div class="eyes"><i></i><i></i></div><div><div class="big">Voting opens soon</div></div></div></main>
+<main class="screen vote"><h1>How should<br>Pune break?</h1><div class="cards" id="cards"></div></main>
+<main class="screen done"><div class="center"><div class="eyes"><i></i><i></i></div><div><div class="big">Now look up.</div><div class="small" id="picked"></div></div></div></main>
+<main class="screen closed"><div class="center"><div class="eyes"><i></i><i></i></div><div><div class="big">Voting is closed.</div><div class="small">Watch the city.</div></div></div></main>
+<main class="screen login"><div class="center"><div class="eyes" style="--h:calc(var(--u)*24)"><i></i><i></i></div><form onsubmit="return false"><input type="password" placeholder="Host password" aria-label="Host password"><button class="btn">Log in</button></form></div></main>
+<main class="screen host"><header><b><span id="total"></span><small>votes</small></b><div class="live">Open</div></header><div class="rows" id="rows"></div><button class="btn stop">Close voting</button><button class="btn quiet">Reset</button></main>
+<main class="screen winner"><div class="center"><div class="num">3</div><div><div class="big">A broken update</div><div class="small">24 of 41 votes. Press 3 on the city.</div></div></div><button class="btn">Reset for the next vote</button></main>
+<div id="grow"></div>
+<script>
+const names=['A typo in the settings','Wrong address','A broken update','A faulty health check'],votes=[6,4,24,7];
+const $=id=>document.getElementById(id),show=s=>document.body.dataset.s=s;
+$('cards').innerHTML=names.map((n,i)=>`<button class="card"><b>${i+1}</b><span>${n}</span></button>`).join('');
+const sum=votes.reduce((a,b)=>a+b),max=Math.max(...votes);$('total').textContent=sum;
+$('rows').innerHTML=names.map((n,i)=>`<div class="row${votes[i]===max?' lead':''}"><b>${i+1}</b><span>${n}</span><em>${votes[i]}</em><div><i style="--p:${votes[i]/max*100}"></i></div></div>`).join('');
+[...document.querySelectorAll('.card')].forEach((c,i)=>c.onclick=async()=>{
+  const r=c.getBoundingClientRect(),g=$('grow');g.style.display='block';navigator.vibrate?.(12);
+  await g.animate([{clipPath:`inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px round 30px)`},{clipPath:'inset(0 0 0 0 round 0px)'}],{duration:420,easing:'cubic-bezier(.7,0,.16,1)',fill:'forwards'}).finished;
+  $('picked').textContent=`You picked ${i+1}: ${n(i)}`;show('done');g.style.display='none';g.getAnimations().forEach(a=>a.cancel());});
+const n=i=>names[i].charAt(0).toLowerCase()+names[i].slice(1);
+$('picked').textContent=`You picked 3: ${n(2)}`;
+show(new URLSearchParams(location.search).get('s')||'vote');
+</script>
+</body>
+</html>

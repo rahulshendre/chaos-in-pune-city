@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Chaos in Pune City</title>
+<style>
+  :root { --sign: #00613a; --red: #d8281d; --ink: #f3efe4; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141b27; color: var(--ink); font-family: "Avenir Next", sans-serif; }
+  canvas { position: fixed; inset: 0; }
+  #head { position: fixed; left: 4.2vw; bottom: 8.5vh; text-shadow: 0 2px 22px rgba(10,14,22,.75); }
+  #head h1 { margin: 0; font: 700 4.5vw/1 "DIN Alternate", "Avenir Next Condensed", sans-serif; }
+  #head p { margin: .7vw 0 0; font-size: 1.75vw; font-weight: 500; }
+  #clock { font: 700 8.6vw/1 "DIN Alternate", sans-serif; margin-top: .6vw; font-variant-numeric: tabular-nums; }
+  .down h1 { color: #ff5a48; }
+  .sign { position: fixed; left: 0; top: 0; width: max-content; text-align: center; will-change: transform; }
+  .board { background: var(--sign); border-radius: .5vw; padding: .28vw; box-shadow: 0 .3vw 1.4vw rgba(8,12,20,.5); }
+  .board div { border: .14vw solid #fff; border-radius: .34vw; padding: .35vw 1.2vw .45vw; color: #fff; }
+  .board span { display: block; font: 600 1.25vw/1.35 "Kohinoor Devanagari", sans-serif; }
+  .board b { display: block; font: 700 2.05vw/1.1 "DIN Alternate", sans-serif; }
+  .strip { margin-top: .25vw; background: #18201d; color: #ffb81c; font: 700 1.25vw/1.75 "DIN Alternate", sans-serif; padding: 0 .8vw; }
+  .sign.bad .strip { background: var(--red); color: #fff; }
+  #legend { position: fixed; right: 3.6vw; bottom: 4vh; text-align: right; font-size: 1.4vw; line-height: 1.5; font-weight: 500; text-shadow: 0 1px 14px #0b1018; }
+  #credit { position: fixed; left: 4.2vw; bottom: 3.4vh; font-size: .95vw; opacity: .75; }
+</style>
+<div id="head"><h1 id="title"></h1><div id="clock" hidden></div><p id="sub"></p></div>
+<div id="legend">Each column of light is one copy of the app.<br>It fills up as the app runs out of memory.</div>
+<div id="credit">Map data © OpenStreetMap contributors. Most building heights are estimates.</div>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from './vendor/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from './vendor/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './vendor/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './vendor/jsm/postprocessing/OutputPass.js';
+
+const preview = new URLSearchParams(location.search).get('preview');
+const $ = id => document.getElementById(id);
+const AREAS = {
+  'kothrud': { en: 'Kothrud', mr: 'कोथरूड', x: -264, z: 3870 },
+  'hinjewadi': { en: 'Hinjewadi', mr: 'हिंजवडी', x: -10554, z: -5805 },
+  'koregaon-park': { en: 'Koregaon Park', mr: 'कोरेगाव पार्क', x: 8443, z: 110 },
+};
+const KEYS = Object.keys(AREAS), BLACKOUT = 4200;
+KEYS.forEach(k => Object.assign(AREAS[k], { live: null, out: 0, load: 0, stuck: 0, tubes: [] }));
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, 20, 90000);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .5, .55, .82);
+composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
+
+const shared = { uOut: { value: KEYS.map(k => new THREE.Vector3(AREAS[k].x, AREAS[k].z, 0)) }, uTime: { value: 0 }, uPx: { value: 1 } };
+const COMMON = `
+  uniform vec3 uOut[3]; uniform float uTime;
+  float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float power(vec2 c) { float p = 1.; for (int i = 0; i < 3; i++) p *= smoothstep(uOut[i].z - 260., uOut[i].z + 40., distance(c, uOut[i].xy) + 300. * hash(floor(c / 90.)) + (uOut[i].z < 1. ? 999. : 0.)); return p; }
+  float edge(vec2 c) { vec2 d = vec2(15300., 11050.) - abs(c); return smoothstep(0., 1700., min(d.x, d.y) + 500. * hash(floor(c / 160.))); }
+  vec3 haze(vec3 col, vec3 w) {
+    float d = distance(cameraPosition, w), f = 1. - exp(-pow(d * .000043, 1.7));
+    vec3 v = normalize(w - cameraPosition); float west = clamp(-v.x * .75 - v.z * .35 + .25, 0., 1.);
+    return mix(col, mix(vec3(.022, .034, .062), vec3(.2, .085, .045), west * west), f * .78);
+  }`;
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 32, 24), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `varying vec3 v; void main() { vec3 d = normalize(v); float w = clamp(-d.x * .75 - d.z * .35 + .25, 0., 1.), h = clamp(d.y * 3.2, 0., 1.);
+    vec3 low = mix(vec3(.03, .046, .082), vec3(.5, .19, .075), w * w); gl_FragColor = vec4(mix(low, vec3(.022, .04, .085), pow(h, .6)), 1.); }`,
+}));
+sky.renderOrder = -10; scene.add(sky);
+const flat = (frag, order) => new THREE.ShaderMaterial({
+  uniforms: shared, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order,
+  vertexShader: 'attribute float glow; varying vec3 w; varying float g; void main() { w = (modelMatrix * vec4(position, 1.)).xyz; g = glow; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }',
+  fragmentShader: `varying vec3 w; varying float g; ${COMMON} void main() { ${frag} }`,
+});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000).rotateX(-Math.PI / 2), flat('gl_FragColor = vec4(haze(vec3(.018, .025, .031), w), 1.);', 0));
+ground.renderOrder = -3; scene.add(ground);
+
+const BODY = `
+  varying vec3 vW; varying vec3 vN; varying vec2 vUv2; varying vec2 vC; varying float vS; ${COMMON}
+  void main() {
+    float p = power(vC), e = edge(vC); if (e < .02) discard;
+    vec3 n = normalize(vN), tint = mix(vec3(.022, .03, .046), vec3(.046, .043, .045), vS);
+    vec3 col = tint * (.55 + .5 * max(n.y, 0.)) + vec3(.3, .125, .05) * max(dot(n, normalize(vec3(-.9, .25, -.35))), 0.) * .2;
+    if (n.y < .5) {
+      vec2 q = vUv2 / vec2(3.4, 3.3), f = fract(q), c = floor(q), fw = fwidth(q);
+      float far = smoothstep(.3, 1.1, max(fw.x, fw.y));
+      float on = step(.6, hash(c + vS * 91.7)), win = step(.2, f.x) * step(f.x, .8) * step(.24, f.y) * step(f.y, .78);
+      vec3 lamp = mix(vec3(1., .6, .24), vec3(.8, .92, 1.), step(.72, hash(vec2(vS * 37., floor(c.y * .5)))));
+      float busy = .3 + 1.3 * pow(hash(vec2(vS, 7.1)), 2.);
+      col += lamp * mix(win * on * 1.7, .42, far) * busy * p * e;
+    } else col += vec3(1., .55, .2) * .16 * pow(hash(vec2(vS, 7.1)), 4.) * p * e;
+    gl_FragColor = vec4(haze(col, vW), 1.);
+  }`;
+function buildings(far, near) {
+  const box = new THREE.BoxGeometry(2, 1, 2).translate(0, .5, 0), g = new THREE.InstancedBufferGeometry();
+  g.index = box.index; g.attributes.position = box.attributes.position; g.attributes.normal = box.attributes.normal;
+  const ib = new THREE.InstancedInterleavedBuffer(far, 6);
+  g.setAttribute('iA', new THREE.InterleavedBufferAttribute(ib, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(ib, 2, 4));
+  g.instanceCount = far.length / 6;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: shared, fragmentShader: BODY, vertexShader: `
+    attribute vec4 iA; attribute vec2 iB; varying vec3 vW; varying vec3 vN; varying vec2 vUv2; varying vec2 vC; varying float vS; ${COMMON}
+    void main() { float c = cos(iB.x), s = sin(iB.x); vec2 l = position.xz * iA.zw; vC = iA.xy; vS = hash(iA.xy * .013);
+      vW = vec3(l.x * c - l.y * s + iA.x, position.y * iB.y * edge(iA.xy), l.x * s + l.y * c + iA.y);
+      vN = vec3(normal.x * c - normal.z * s, normal.y, normal.x * s + normal.z * c);
+      vUv2 = vec2(abs(normal.x) > .5 ? l.y + iA.w : l.x + iA.z, vW.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }` }));
+  m.frustumCulled = false; scene.add(m);
+
+  const pos = [], nor = [], uv = [], ctr = [], idx = [];
+  for (const list of Object.values(near)) for (const [h, p] of list) {
+    const ring = []; for (let i = 0; i < p.length; i += 2) ring.push(new THREE.Vector2(p[i], p[i + 1]));
+    const cw = THREE.ShapeUtils.area(ring) < 0 ? -1 : 1, cx = p[0], cz = p[1], put = (x, y, z, nx, ny, nz, u, v) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(u, v); ctr.push(cx, cz); return pos.length / 3 - 1; };
+    let run = 0;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length], d = a.distanceTo(b) || 1, nx = (b.y - a.y) / d * cw, nz = -(b.x - a.x) / d * cw;
+      const q = put(a.x, 0, a.y, nx, 0, nz, run, 0); put(b.x, 0, b.y, nx, 0, nz, run + d, 0); put(b.x, h, b.y, nx, 0, nz, run + d, h); put(a.x, h, a.y, nx, 0, nz, run, h);
+      idx.push(q, q + 1, q + 2, q, q + 2, q + 3); run += d;
+    });
+    const top = ring.map(a => put(a.x, h, a.y, 0, 1, 0, 0, 0));
+    for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) idx.push(top[t[0]], top[t[1]], top[t[2]]);
+  }
+  const n = new THREE.BufferGeometry(), at = (k, a, s) => n.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), s));
+  at('position', pos, 3); at('normal', nor, 3); at('uv2', uv, 2); at('ctr', ctr, 2); n.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  const nm = new THREE.Mesh(n, new THREE.ShaderMaterial({ uniforms: shared, side: THREE.DoubleSide, fragmentShader: BODY, vertexShader: `
+    attribute vec2 uv2; attribute vec2 ctr; varying vec3 vW; varying vec3 vN; varying vec2 vUv2; varying vec2 vC; varying float vS; ${COMMON}
+    void main() { vW = position; vN = normal; vUv2 = uv2; vC = ctr; vS = hash(ctr * .013); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }` }));
+  nm.frustumCulled = false; scene.add(nm);
+}
+
+function surfaces(roads, water) {
+  const pos = [], glow = [], idx = [];
+  for (const [rank, , p] of roads) {
+    const w = 3 + rank * 5.5;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], d = Math.hypot(dx, dz) || 1, nx = -dz / d * w, nz = dx / d * w, q = pos.length / 3;
+      pos.push(p[i] + nx, 0, p[i + 1] + nz, p[i] - nx, 0, p[i + 1] - nz, p[i + 2] - nx, 0, p[i + 3] - nz, p[i + 2] + nx, 0, p[i + 3] + nz);
+      glow.push(rank, rank, rank, rank); idx.push(q, q + 1, q + 2, q, q + 2, q + 3);
+    }
+  }
+  const add = (pos, glow, idx, mat, order) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(glow), 1)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat); m.renderOrder = order; m.frustumCulled = false; scene.add(m);
+  };
+  const wp = [], wi = [];
+  for (const p of water) {
+    const ring = []; for (let i = 0; i < p.length - 2; i += 2) ring.push(new THREE.Vector2(p[i], p[i + 1]));
+    const q = wp.length / 3; ring.forEach(a => wp.push(a.x, 0, a.y));
+    for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) wi.push(q + t[0], q + t[1], q + t[2]);
+  }
+  add(wp, new Array(wp.length / 3).fill(0), wi, flat('if (edge(w.xz) < .02) discard; gl_FragColor = vec4(haze(vec3(.05, .075, .12), w), 1.);', 1), -2);
+  add(pos, glow, idx, flat(`float e = edge(w.xz); if (e < .02) discard; float p = power(w.xz);
+    gl_FragColor = vec4(haze(vec3(.03, .034, .04) + vec3(1., .47, .13) * (.05 + .15 * g) * (.06 + .94 * p) * e, w), 1.);`, 2), -1);
+}
+
+let traffic;
+function makeTraffic(roads) {
+  const ways = roads.filter(r => r[2].length >= 4).map(([rank, one, p]) => {
+    const seg = [0]; for (let i = 2; i < p.length; i += 2) seg.push(seg[seg.length - 1] + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]));
+    return { rank, one, p, seg, len: seg[seg.length - 1] };
+  }).filter(w => w.len > 15);
+  const ends = new Map(), key = (x, z) => Math.round(x) + ',' + Math.round(z);
+  ways.forEach((w, i) => {
+    const n = w.p.length, a = key(w.p[0], w.p[1]), b = key(w.p[n - 2], w.p[n - 1]);
+    (ends.get(a) || ends.set(a, []).get(a)).push([i, 1]); if (!w.one) (ends.get(b) || ends.set(b, []).get(b)).push([i, -1]);
+  });
+  const hx = AREAS.hinjewadi.x, hz = AREAS.hinjewadi.z, mid = w => { const i = Math.floor(w.p.length / 4) * 2; return Math.hypot(w.p[i] - hx, w.p[i + 1] - hz); };
+  const pick = list => { let sum = 0; const acc = list.map(i => sum += ways[i].len * (.3 + ways[i].rank)); return () => { const r = Math.random() * sum; let a = 0, b = acc.length - 1; while (a < b) { const m = a + b >> 1; acc[m] < r ? a = m + 1 : b = m; } return list[a]; }; };
+  const all = pick(ways.map((w, i) => i).filter(i => ways[i].rank >= 1)), hin = pick(ways.map((w, i) => i).filter(i => mid(ways[i]) < 3600));
+  const BASE = 9000, RUSH = 5200, N = BASE + RUSH, cars = [];
+  for (let i = 0; i < N; i++) { const w = i < BASE ? all() : hin(); cars.push({ w, d: ways[w].one || Math.random() < .5 ? 1 : -1, s: Math.random() * ways[w].len, v: 11 + Math.random() * 12, k: 0, rush: i >= BASE ? (i - BASE) / RUSH : -1, home: i < BASE ? all : hin }); }
+  const pos = new Float32Array(N * 3), dir = new Float32Array(N * 2), st = new Float32Array(N * 2), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('dir', new THREE.BufferAttribute(dir, 2)); g.setAttribute('st', new THREE.BufferAttribute(st, 2));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec2 dir; attribute vec2 st; uniform float uPx; varying vec3 vCol; varying float vA; ${COMMON}
+      void main() { vec4 mv = viewMatrix * vec4(position, 1.); float d = -mv.z; vec2 toCam = normalize(cameraPosition.xz - position.xz);
+        float on = smoothstep(-.15, .15, dot(dir, toCam)); vCol = mix(mix(vec3(1., .13, .05), vec3(1., .9, .68), on), vec3(1., .06, .03), st.y);
+        vA = st.x * edge(position.xz) * mix(.85, .8, st.y) * exp(-d * .00003); gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(uPx * mix(22., 24., st.y) / d, 3.4 * uPx / 1400., 17. * uPx / 1400.); }`,
+    fragmentShader: 'varying vec3 vCol; varying float vA; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vCol * 1.35, vA * smoothstep(1., .1, r)); }' }));
+  m.frustumCulled = false; scene.add(m);
+  traffic = dt => {
+    for (let i = 0; i < N; i++) {
+      const c = cars[i]; let w = ways[c.w], jam = 0;
+      const ox = pos[i * 3], oz = pos[i * 3 + 2];
+      for (const k of KEYS) { const a = AREAS[k]; if (a.stuck > .01) { const d = Math.hypot(ox - a.x, oz - a.z); jam = Math.max(jam, a.stuck * Math.max(0, Math.min(1, (5200 - d) / 1400))); } }
+      c.s += c.d * c.v * dt * 3 * (1 - .985 * jam);
+      if (c.s > w.len || c.s < 0) {
+        const n = w.p.length, e = c.d > 0 ? key(w.p[n - 2], w.p[n - 1]) : key(w.p[0], w.p[1]), opt = (ends.get(e) || []).filter(o => o[0] !== c.w);
+        if (opt.length) { const o = opt[Math.floor(Math.random() * opt.length)]; c.w = o[0]; c.d = o[1]; } else { c.w = c.home(); c.d = 1; }
+        w = ways[c.w]; c.s = c.d > 0 ? 0 : w.len; c.k = 0;
+      }
+      if (c.k > w.seg.length - 2 || w.seg[c.k] > c.s) c.k = 0;
+      while (c.k < w.seg.length - 2 && w.seg[c.k + 1] < c.s) c.k++;
+      const j = c.k * 2, l = w.seg[c.k + 1] - w.seg[c.k] || 1, t = (c.s - w.seg[c.k]) / l, dx = (w.p[j + 2] - w.p[j]) / l * c.d, dz = (w.p[j + 3] - w.p[j + 1]) / l * c.d, side = 2 + w.rank * 2;
+      pos[i * 3] = w.p[j] + (w.p[j + 2] - w.p[j]) * t + dz * side; pos[i * 3 + 1] = 3; pos[i * 3 + 2] = w.p[j + 1] + (w.p[j + 3] - w.p[j + 1]) * t - dx * side;
+      dir[i * 2] = dx; dir[i * 2 + 1] = dz;
+      const want = c.rush < 0 ? 1 : c.rush < AREAS.hinjewadi.load ? 1 : 0; st[i * 2] += (want - st[i * 2]) * Math.min(1, dt * 1.5); st[i * 2 + 1] = jam;
+    }
+    g.attributes.position.needsUpdate = g.attributes.dir.needsUpdate = g.attributes.st.needsUpdate = true;
+  };
+}
+
+const TALL = 1500, WIDE = 95;
+function tube() {
+  const u = { mem: { value: 0 }, live: { value: 0 }, uTime: shared.uTime };
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(WIDE, WIDE, TALL, 40, 1, true).translate(0, TALL / 2, 0), new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying float h; varying vec3 n; varying vec3 v; void main() { h = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform float mem, live, uTime; varying float h; varying vec3 n; varying vec3 v;
+      void main() { float rim = pow(1. - abs(dot(normalize(n), normalize(v))), 1.6);
+        vec3 c = mmix(mem); float fill = smoothstep(mem + .004, mem - .004, h), line = smoothstep(.012, .0, abs(h - mem));
+        float a = (fill * (.34 + .5 * rim) + line * .9) * live + .1 * rim + .16 * smoothstep(.012, 0., 1. - h);
+        gl_FragColor = vec4(mix(vec3(.75, .85, .9), c, max(fill, line) * live) * 1.25, a); }`.replace('void main()', 'vec3 mmix(float m) { return mix(mix(vec3(.25, .95, .62), vec3(1., .66, .1), smoothstep(.45, .65, m)), vec3(1., .13, .07), smoothstep(.75, .88, m)); }\n void main()'),
+  }));
+  m.renderOrder = 5; scene.add(m); return { m, u, mem: 0, live: 0 };
+}
+
+for (const k of KEYS) {
+  const a = AREAS[k], el = document.createElement('div'); el.className = 'sign';
+  el.innerHTML = `<div class="board"><div><span lang="mr">${a.mr}</span><b>${a.en}</b></div></div><div class="strip"></div>`;
+  document.body.append(el); a.el = el; a.strip = el.querySelector('.strip');
+}
+let net = { ok: null, at: 0 };
+function fake() {
+  const pod = mem => ({ id: 'p' + mem, ready: mem > 0, mem: Math.abs(mem), restarts: 0 }), ok = { pods: [pod(.21), pod(.22)], up: 2, rps: 2, eps: 0, status: 'ok', incident: null };
+  const h = { rush: { ...ok, pods: [pod(.68), pod(.71)], rps: 160 }, down: { pods: [pod(.96), pod(-.02)], up: 1, rps: 160, eps: 160, status: 'down', incident: { seconds: performance.now() / 1000, open: true, ago: 0 } } }[preview] || ok;
+  return { ok: true, areas: { kothrud: ok, hinjewadi: h, 'koregaon-park': ok } };
+}
+async function pull() {
+  try {
+    const s = preview ? fake() : await (await fetch('/state', { signal: AbortSignal.timeout(2500) })).json();
+    net = { ok: s.ok, at: performance.now() }; for (const [k, v] of Object.entries(s.areas)) AREAS[k].live = v;
+  } catch { net = { ok: false, at: 0 }; }
+  setTimeout(pull, 1000);
+}
+
+const clock = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function hud(now) {
+  const list = KEYS.map(k => AREAS[k]).filter(a => a.live?.incident), bad = list.filter(a => a.live.incident.open).sort((p, q) => q.live.incident.seconds - p.live.incident.seconds)[0];
+  const back = list.find(a => !a.live.incident.open && a.live.incident.ago < 45);
+  let t = 'Pune is online', s = '', c = '';
+  if (net.ok === null) t = ''; else if (!net.ok) { t = 'No signal'; s = 'The screen can\u2019t reach the pune cluster.'; }
+  else if (bad) { t = `${bad.en} is ${bad.live.status === 'down' ? 'down' : 'in trouble'}`; c = clock(bad.live.incident.seconds + (now - net.at) / 1000); }
+  else if (back) { t = `${back.en} is back`; s = `It took ${clock(back.live.incident.seconds)}.`; }
+  if (preview) s += ' Preview, not live data.';
+  if ($('title').textContent !== t) $('title').textContent = t; if ($('sub').textContent !== s) $('sub').textContent = s;
+  $('clock').hidden = !c; $('clock').textContent = c; $('head').className = bad ? 'down' : '';
+  return bad;
+}
+
+const view = { x: -700, z: 300, r: 19000, h: 8600, a: .08 }, vel = { x: 0, z: 0, r: 0, h: 0, a: 0 };
+let forced = null, hold = 0, last = performance.now(), focus = null;
+addEventListener('keydown', e => { if (e.key === 'c') forced = 'city'; if (e.key === 'h') forced = 'hinjewadi'; if (e.key === 'a') forced = null; });
+const v3 = new THREE.Vector3();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; shared.uTime.value = now / 1000;
+  const bad = hud(now); if (bad) { focus = bad; hold = 9; } else if ((hold -= dt) < 0) focus = null;
+  const area = forced === 'city' ? null : forced ? AREAS[forced] : focus, t = now / 1000;
+  const goal = area ? { x: area.x, z: area.z, r: 3900, h: 1750, a: .5 + Math.sin(t * .05) * .35 } : { x: -700, z: 300, r: 19000, h: 8600, a: .08 + Math.sin(t * .045) * .09 };
+  for (const k in view) { vel[k] += ((goal[k] - view[k]) * 2.6 - vel[k] * 3.2) * dt; view[k] += vel[k] * dt; }
+  cam.position.set(view.x + Math.sin(view.a) * view.r, view.h, view.z + Math.cos(view.a) * view.r); cam.lookAt(view.x, area ? 330 : 0, view.z); cam.updateMatrixWorld();
+  const near = Math.max(0, Math.min(1, (19000 - view.r) / 15100));
+  KEYS.forEach((k, i) => {
+    const a = AREAS[k], s = a.live; if (!s) return;
+    const down = s.status === 'down', sick = down || (s.status === 'trouble' && s.up < s.pods.length);
+    a.out += ((down ? BLACKOUT : 0) - a.out) * Math.min(1, dt * (down ? .9 : 1.4)); if (!down && a.out < 30) a.out = 0; shared.uOut.value[i].z = a.out;
+    a.stuck += ((sick ? 1 : 0) - a.stuck) * Math.min(1, dt * 1.2); a.load = Math.max(down ? a.load : 0, a.load + (Math.min(1, s.rps / 160) - a.load) * Math.min(1, dt * .5));
+    while (a.tubes.length < s.pods.length) a.tubes.push(tube());
+    a.tubes.forEach((b, j) => {
+      const p = s.pods[j]; b.m.visible = !!p; if (!p) return;
+      b.mem += (p.mem - b.mem) * Math.min(1, dt * 2.5); b.live += ((p.ready ? 1 : .05) - b.live) * Math.min(1, dt * 4); b.u.mem.value = b.mem; b.u.live.value = b.live;
+      const gap = 560 - 130 * near, off = (j - (s.pods.length - 1) / 2) * gap; b.m.position.set(a.x + off * Math.cos(view.a), 0, a.z - off * Math.sin(view.a));
+      b.m.scale.set(1.5 - .75 * near, 1.35 - .75 * near, 1.5 - .75 * near);
+    });
+    a.el.classList.toggle('bad', s.status !== 'ok'); a.strip.textContent = down ? 'Users can\u2019t get in' : `${s.up} of ${s.pods.length} copies running`;
+    v3.set(a.x, TALL * (1.35 - .75 * near) + 130, a.z).project(cam);
+    a.el.style.visibility = v3.z < 1 && Math.abs(v3.x) < 1.3 ? 'visible' : 'hidden';
+    a.el.style.transform = `translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - v3.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+  });
+  bloom.strength = .5 - .26 * near; traffic?.(dt); composer.render(); requestAnimationFrame(frame);
+}
+function size() {
+  const d = Math.min(devicePixelRatio || 1, 1.5); renderer.setPixelRatio(d); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(d); composer.setSize(innerWidth, innerHeight);
+  cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); shared.uPx.value = innerHeight * d / (2 * Math.tan(cam.fov * Math.PI / 360));
+}
+addEventListener('resize', size); size();
+const get = (f, k) => fetch('./data/' + f).then(r => { if (!r.ok) throw Error(f + ' is missing'); return r[k](); });
+Promise.all([get('far.bin', 'arrayBuffer'), get('near.json', 'json'), get('roads.json', 'json'), get('water.json', 'json')]).then(([far, near, roads, water]) => {
+  surfaces(roads, water); buildings(new Float32Array(far), near); makeTraffic(roads); document.body.dataset.ready = 1;
+}).catch(e => { $('legend').textContent = 'The city didn\u2019t load: ' + e.message; });
+pull(); requestAnimationFrame(frame);
+</script>
+</html>

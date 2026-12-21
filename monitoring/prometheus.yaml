@@ -1,0 +1,172 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus
+rules:
+  - apiGroups: [""]
+    resources: [nodes, nodes/proxy, services, endpoints, pods]
+    verbs: [get, list, watch]
+  - nonResourceURLs: ["/metrics"]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: prometheus }
+subjects:
+  - { kind: ServiceAccount, name: prometheus, namespace: monitoring }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 5s
+      evaluation_interval: 5s
+    rule_files:
+      - /etc/prometheus/rules.yml
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager.monitoring.svc:9093"]
+    scrape_configs:
+      # Every pod annotated prometheus.io/scrape: "true" (the 3 neighborhood apps)
+      - job_name: pune-apps
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          - source_labels: [__meta_kubernetes_namespace]
+            action: keep
+            regex: "hinjewadi|kothrud|koregaon-park"
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            target_label: __address__
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+      # Blackbox probes through each neighborhood Service (catches Service/port mistakes)
+      - job_name: pune-services
+        metrics_path: /probe
+        params:
+          module: [http_2xx]
+        static_configs:
+          - targets: ["http://hinjewadi.hinjewadi.svc:80/"]
+            labels: { neighborhood: hinjewadi }
+          - targets: ["http://kothrud.kothrud.svc:80/"]
+            labels: { neighborhood: kothrud }
+          - targets: ["http://koregaon-park.koregaon-park.svc:80/"]
+            labels: { neighborhood: koregaon-park }
+        relabel_configs:
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [__param_target]
+            target_label: instance
+          - target_label: __address__
+            replacement: blackbox.monitoring.svc:9115
+      - job_name: kube-state-metrics
+        static_configs:
+          - targets: []
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [monitoring]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: kube-state-metrics
+  rules.yml: |
+    groups:
+      - name: pune
+        rules:
+          - alert: HinjewadiUnhealthy
+            expr: |
+              label_replace(
+                  ((max(kube_deployment_status_replicas_available{namespace="hinjewadi", deployment="hinjewadi"}) < bool 2) or vector(0))
+                + ((sum(increase(kube_pod_container_status_restarts_total{namespace="hinjewadi", container="app"}[2m]) and on (namespace, pod) kube_pod_info{namespace="hinjewadi"}) > bool 0) or vector(0))
+                + ((sum(rate(pune_errors_total{namespace="hinjewadi"}[30s])) > bool 0) or vector(0))
+                + ((count(up{job="pune-apps", namespace="hinjewadi"} == 0) > bool 0) or vector(0))
+                + ((min(probe_success{job="pune-services", neighborhood="hinjewadi"}) == bool 0) or vector(0))
+              , "neighborhood", "hinjewadi", "", "") > 0
+            for: 15s
+            keep_firing_for: 20s
+            labels:
+              severity: critical
+              neighborhood: hinjewadi
+            annotations:
+              summary: "Hinjewadi is unhealthy"
+              description: "Hinjewadi is failing health checks: pods unavailable, restarting, returning errors, or the service is not responding."
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: prometheus }
+  template:
+    metadata:
+      labels: { app: prometheus }
+    spec:
+      serviceAccountName: prometheus
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=6h
+            - --web.enable-lifecycle
+          ports:
+            - containerPort: 9090
+          readinessProbe:
+            httpGet: { path: /-/ready, port: 9090 }
+            periodSeconds: 2
+          volumeMounts:
+            - { name: config, mountPath: /etc/prometheus }
+            - { name: data, mountPath: /prometheus }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+      volumes:
+        - name: config
+          configMap: { name: prometheus-config }
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  selector: { app: prometheus }
+  ports:
+    - port: 9090
+      targetPort: 9090

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cache-config
+  namespace: hinjewadi
+data:
+  CACHE_MAX_ENTRIES: "1000"

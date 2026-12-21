@@ -1,0 +1,15 @@
+.kubeconfig
+*.log
+.DS_Store
+__pycache__/
+node_modules/
+stage/.chrome/
+stage/simcity/.git-upstream/
+stage/simcity/dist/
+stage/simcity-old-dist/
+stage/old-ui-1941/dist/
+.env*
+*.pem
+*.key
+stage/.armed
+stage/zeno.json

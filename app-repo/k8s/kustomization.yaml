@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - hinjewadi/deployment.yaml
+  - hinjewadi/cache-config.yaml
+  - kothrud/deployment.yaml
+  - kothrud/cache-config.yaml
+  - koregaon-park/deployment.yaml
+  - koregaon-park/cache-config.yaml

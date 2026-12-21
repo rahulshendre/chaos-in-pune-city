@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chaos in Pune City: stage script</title>
+<style>
+body{font:17px/1.5 -apple-system,system-ui,sans-serif;color:#1c1c1c;background:#fff;max-width:980px;margin:0 auto;padding:28px 18px 80px}
+h1{font-size:27px;margin:0 0 4px} h2{font-size:21px;margin:42px 0 8px;border-top:2px solid #1c1c1c;padding-top:12px}
+table{border-collapse:collapse;width:100%} td,th{vertical-align:top;text-align:left;padding:12px 12px 12px 0;border-top:1px solid #d5d5d5}
+th{font-size:14px;color:#666;font-weight:600;border:0;padding-bottom:4px}
+td:first-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;width:56px}
+td:nth-child(2){width:31%;color:#444;font-size:15.5px}
+p{margin:0 0 9px} u{text-decoration-color:#e0782f;text-decoration-thickness:3px;text-underline-offset:4px}
+kbd{font:600 14px ui-monospace,Menlo,monospace;border:1px solid #999;border-radius:4px;padding:1px 7px;background:#f6f6f6}
+code{font:14.5px ui-monospace,Menlo,monospace;background:#f3f3f3;padding:1px 4px}
+li{margin:5px 0} .q{color:#666}
+dl{margin:0} dt{font-weight:700;margin-top:14px} dd{margin:2px 0 0}
+@media(max-width:640px){td,th{display:block;width:auto!important;border:0;padding:2px 0}tr{display:block;border-top:1px solid #d5d5d5;padding:12px 0}thead{display:none}}
+@media print{body{font-size:13px;padding:0}tr{break-inside:avoid}}
+</style></head><body>
+<h1>Chaos in Pune City: stage script</h1>
+<p>Saturday 19 December 2026, Kraken Habitat, batch 2 (11:30 to 14:00), 10 minutes. The talk ends near 8:00, so questions get about two minutes.</p>
+<p>Keep the underlined line in each step. Say everything else your own way.</p>
+
+<h2>Friday, practice day</h2>
+<ol>
+<li>Vote app: in Grok Bot, press Publish once more for Zeno's update. Then open <code>pune-city.apps.grok.bot/host</code> on your phone with Wi-Fi off, type the host password (Secrets card in Grok Bot), and do one test vote from a second phone: Open, vote, Close, read the winner, Reset. If you skip the app, the crowd shouts a number and everything else works the same.</li>
+<li>Run <code>bash ~/pune-chaos-demo/stage/start.sh</code> in Terminal. It checks everything and opens the slides and the city.</li>
+<li>Do the whole talk twice out loud with a timer, with Zeno live. Once in round 2, pick number 4, because it is the slowest.</li>
+<li>Record one good run with <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>5</kbd>, city and Grok Bot included. That's your backup video.</li>
+<li>Turn on your phone's hotspot and do round 1 once over it.</li>
+</ol>
+
+<h2>Saturday morning</h2>
+<ol>
+<li>Restart the Mac. Open only Grok Bot and Terminal. Plug in the charger.</li>
+<li>Run <code>bash ~/pune-chaos-demo/stage/start.sh</code>. If Docker is off or stuck, the script starts it on its own, which can take up to three minutes. Every line must say "ok".</li>
+<li>Turn on Do Not Disturb. Quit WhatsApp and Brave. Keep only one city window open: anything else that moves on the screen makes the city stutter.</li>
+<li>At the venue, connect the projector first, then make each window full screen with <kbd>Control</kbd> + <kbd>Cmd</kbd> + <kbd>F</kbd>. If the eyes on the slides do not blink, click the slides once: they pause while another window is in front. Run the check again with <code>bash ~/pune-chaos-demo/stage/start.sh --check</code>.</li>
+</ol>
+
+<h2>Before you walk up</h2>
+<ol>
+<li>Three full-screen windows, in this order from left to right: slides, city, Grok Bot. Swipe between them.</li>
+<li>In the city, check that the top right says "6 of 6 app copies running" and the top left says "Live".</li>
+<li>In Grok Bot, type: <b>Zeno, go live.</b> Wait until the city shows "Watching Pune." in the bottom left corner. <b>Don't skip this. Without it Zeno doesn't hear the alarm.</b> Zeno then watches for 15 minutes, so do this right before your turn.</li>
+<li>On your phone, open <code>pune-city.apps.grok.bot/host</code>, tap Open, and keep the page open. Use mobile data, not the venue Wi-Fi. Voting is now on, but nobody has the link before slide 6.</li>
+<li>Go back to the slides and press <kbd>1</kbd>. Two eyes blink on a black screen, and every blink reverses the colours. Leave it like that while you walk up.</li>
+</ol>
+
+<h2>What people should learn</h2>
+<p>The talk teaches what an SRE does, and the city shows it. Zeno is the helper. If you forget your words, come back to these five ideas:</p>
+<ol>
+<li>An SRE keeps the app up, and gets the call when it goes down.</li>
+<li>Kubernetes keeps copies of the app running, but it can't tell you why a copy died.</li>
+<li>An alert says that something is wrong. Finding out why is the job.</li>
+<li>A restart doesn't fix the reason.</li>
+<li>Most outages start with a change somebody made.</li>
+</ol>
+
+<h2>The talk in seven steps</h2>
+<p>Learn this list by heart. The table below has the words for each step.</p>
+<ol>
+<li>Slides 1 to 5, about 90 seconds: Zeno, who you are, Pune all green, who's on call.</li>
+<li>On slide 5, swipe to the city and press <kbd>r</kbd>. While the memory bars fill, explain users, the cache and the two bars. The crash comes 75 to 90 seconds after <kbd>r</kbd>.</li>
+<li>Hinjewadi goes down. Stay quiet for three seconds.</li>
+<li>Zeno's card shows its answer. Read it out loud, swipe to Grok Bot, type <b>GO</b>, swipe back. Zeno never fixes anything on its own. It waits for your GO, and that's the part people should see.</li>
+<li>Slide 6, the QR code. They vote for about 90 seconds while you ask who has been on call. Tap Close on your phone and read the winning number.</li>
+<li>Slide 7, swipe to the city, check for "Watching Pune.", press the number. Zeno looks for the cause without being told. Read its answer, ask the room if it's right, then type <b>GO</b>.</li>
+<li>Slide 8, questions.</li>
+</ol>
+
+<h2>The talk</h2>
+<table><thead><tr><th>Time</th><th>Screen and hands</th><th>You say</th></tr></thead><tbody>
+
+<tr><td>0:00</td><td>The eyes are blinking. Stand still for two seconds, let people look. Then press the right arrow once and say nothing: the white screen becomes Grok Bot and Zeno comes in. Start talking when the name "Zeno" is there, about 4 seconds later.</td><td>
+<p><u>This is Zeno. In Dragon Ball, Zeno can erase a whole universe. Mine has the opposite job: it keeps my servers alive.</u></p>
+<p>I'm Rahul. I'm getting into SRE, and I join Red Hat as an intern in January. SRE is short for site reliability engineering. Your job is to keep the app up, and when it goes down anyway, you're the one who gets the call.</p>
+<p><u>For the next ten minutes, you're all on call with me.</u> Zeno is a Grok Bot, and it helps us.</p></td></tr>
+
+<tr><td>0:30</td><td>Slide 2, 08:59:57</td><td>
+<p>Anyone here work in Hinjewadi? Then you know 9 AM. <i>(let them react)</i></p>
+<p><u>At 8:59 everything is fine. At 9:00 everybody shows up at once.</u> Apps have that same problem.</p></td></tr>
+
+<tr><td>0:50</td><td>Slide 3, Pune, all green</td><td>
+<p>So I drew my servers as Pune. Each area is one app, on a real Kubernetes cluster on this laptop.</p>
+<p>Kubernetes runs the apps for you. You say "keep two copies of this one" and it does. If a copy dies, it starts a new one. It can't tell you why it died.</p>
+<p><u>The cars are users. If cars get in, users get in.</u></p></td></tr>
+
+<tr><td>1:15</td><td>Slide 4, Who's on call</td><td>
+<p>An alert is like a smoke alarm. It tells you there's smoke, and you still have to find the fire.</p>
+<p>Today Zeno gets the alert too. It looks around, tells me what's wrong in normal words, and gives me one fix. Then it stops.</p>
+<p><u>It doesn't touch anything until I say GO.</u></p></td></tr>
+
+<tr><td>1:40</td><td>Slide 5, Rush hour. Then swipe to the city and press <kbd>r</kbd>.</td><td>
+<p>Okay, it's 9 AM. Let's send everyone to office.</p></td></tr>
+
+<tr><td>1:50</td><td>City, wide view. Traffic builds up. Point at "users a second" in the top right, then at the bars under Hinjewadi.<br><br>The crash comes 75 to 90 seconds after you press <kbd>r</kbd>. Once it took 115. You can zoom with the trackpad. Press <kbd>a</kbd> to give the camera back.</td><td>
+<p>Look at the top right. A few seconds ago it was one or two users a second. Now it's about 160.</p>
+<p>Every user asks the app for something, and the app keeps a bit of it in memory so it can answer faster next time. That's called a cache. It's like keeping your most used files on the desk and not in the cupboard.</p>
+<p>See the two bars under Hinjewadi? There are two copies of the app, and each bar is how full its memory is. <u>More users, more memory. Normally the app throws old stuff away and the bar stays low.</u></p>
+<p>If it's just a busy day, the fix is easy, you open one more gate. For us that means running one more copy of the app. But if every copy has the same problem, you only get more broken copies.</p>
+<p>Kothrud and Koregaon Park are fine, by the way. Each area has its own memory, so one area in trouble doesn't pull down the others.</p>
+<p>Keep an eye on those bars.</p>
+<p class="q">Spare line if it takes longer: "This is the worst part of on-call. You can see it coming and nobody believes you."</p></td></tr>
+
+<tr><td>about 3:10</td><td>Hinjewadi turns grey, the camera flies in, the cars stop and a red card with a timer appears. Stay quiet for three seconds.</td><td>
+<p><u>And Hinjewadi is down.</u></p>
+<p>Real crash, by the way. The app ran out of memory and Kubernetes killed it.</p>
+<p>After about 20 seconds the card changes to "in trouble, it crashed and restarted". Say: <u>Kubernetes already restarted it. But look at the bars, it's filling up again. A restart doesn't fix the reason.</u></p></td></tr>
+
+<tr><td>3:25</td><td>Stay on the city. Zeno's card appears in the bottom left, first "looking", then the answer. The answer came 30 to 50 seconds after the crash in the tests.</td><td>
+<p>Normally this is where somebody's phone rings at 3 AM. They open the laptop, half asleep, and go through logs, events, settings, one by one.</p>
+<p>I haven't told Zeno anything. <u>It only got one message: Hinjewadi is unhealthy. It doesn't say why.</u></p></td></tr>
+
+<tr><td>about 3:50</td><td>The card turns to "waiting for your GO". Read it out loud, slowly.</td><td>
+<p><i>(read Zeno's words)</i></p>
+<p>So somebody changed one setting, the app stopped throwing old stuff away, and the memory filled up. The crash is what we saw. This setting is why it happened, and an SRE fixes the why.</p>
+<p><u>That makes sense to me, so I'll approve it.</u></p></td></tr>
+
+<tr><td>4:05</td><td>Swipe to Grok Bot. Type <b>GO</b> and press Enter. Swipe back to the city.</td><td>
+<p>This is the only thing I type. G, O.</p></td></tr>
+
+<tr><td>4:10</td><td>About 15 seconds later the golden wave runs through Hinjewadi and the cars move again. Let them clap.</td><td>
+<p><u>Look at the timer. That's how long Hinjewadi was down, and I typed two letters.</u></p>
+<p>SRE teams track that number. It's called time to recovery, and you want it small.</p></td></tr>
+
+<tr><td>4:25</td><td>Slide 6, Pick a disaster. Take your time here, about 90 seconds. That's how long Zeno needs to go back on watch after round 1. Then tap Close on your phone and read the winning number.</td><td>
+<p>But I knew that one was coming. So now you break it.</p>
+<p>One, a typo in the settings. Two, a wrong address. Three, a broken update. Four, a faulty health check. <u>Pick one, and I won't tell Zeno.</u></p>
+<p>While they vote, ask: "Who here has been on call? What's the worst thing that ever woke you up?" One story from the room fills the time better than you can.</p>
+<p class="q">No voting app, or the Wi-Fi is bad: "Forget the phones, just shout a number."</p></td></tr>
+
+<tr><td>5:55</td><td>Slide 7, Zeno goes in blind. Swipe to the city. The card must say "Watching Pune." before you press anything. If there is no such card, type <b>Zeno, go live.</b> in Grok Bot again. Then press the winning number once: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>4</kbd>.</td><td>
+<p>You picked number ... . Zeno doesn't know that. Sorry, Hinjewadi.</p></td></tr>
+
+<tr><td>6:05</td><td>It goes down within 5 seconds. Zeno answered after 36 and 63 seconds in the tests.</td><td>
+<p>This one isn't about too many users. The app is fine, somebody changed the setup around it. <u>Google's SRE book says about 70% of outages come from a change like that.</u></p>
+<p>While it works: it only reads right now. Logs, events, settings. That's how you find the why: you look at what changed.</p></td></tr>
+
+<tr><td>about 7:00</td><td>Read the card. Ask the room: "Is it right?" Then swipe to Grok Bot, type <b>GO</b>, swipe back.</td><td>
+<p>You know the answer, I know the answer. <u>Is Zeno right?</u> <i>(wait for them)</i></p>
+<p>Then one line about the number they picked:</p>
+<p><b>1, typo:</b> "Settings live outside the app. One wrong letter takes it down, and nobody touched the code."</p>
+<p><b>2, wrong address:</b> "Both copies are healthy. The users are just knocking on the wrong door."</p>
+<p><b>3, broken update:</b> "The new version doesn't exist, and the old one was already switched off. That's why you update one copy at a time."</p>
+<p><b>4, health check:</b> "The app works. Kubernetes asks it the wrong question, gets no good answer, and sends nobody there."</p>
+<p class="q">If Zeno is wrong: "Nope. And that's why it has to ask me first." Then press <kbd>0</kbd> twice.</p></td></tr>
+
+<tr><td>7:25</td><td>Back to normal in 5 to 10 seconds. Number 4 needs about 40.</td><td>
+<p>And Pune is moving again. Well, as much as Pune moves at 9 AM.</p>
+<p>One last part of the job: you write down what broke and how to stop it next time. That's called a postmortem, and nobody gets blamed in it.</p></td></tr>
+
+<tr><td>7:45</td><td>Slide 8, Questions</td><td>
+<p><u>So that's SRE. You notice it, you find out why, you fix it, and you make sure it doesn't happen again.</u></p>
+<p>Zeno doesn't sleep, and it doesn't act without asking. That's the teammate I want at 3 AM.</p>
+<p>Thanks to Himanshu and Kraken Habitat for having me. Questions?</p></td></tr>
+</tbody></table>
+
+<h2>If something goes wrong</h2>
+<table><tbody>
+<tr><td>No card</td><td>"Watching Pune." is missing before a round</td><td><p>The card only shows while Zeno's alarm is really running. Type <b>Zeno, go live.</b> in Grok Bot again and wait for the card.</p></td></tr>
+<tr><td>Zeno</td><td>No card 60 seconds after the crash</td><td><p>Swipe to Grok Bot and type: <b>Hinjewadi is down, please look.</b> Say: "Let me poke my teammate."</p></td></tr>
+<tr><td>City</td><td>Still not back 45 seconds after GO</td><td><p>Press <kbd>0</kbd> twice in the city. Everything goes back to healthy in 6 to 13 seconds.</p></td></tr>
+<tr><td>Internet</td><td>Zeno is online only, the city isn't</td><td><p>Connect to your phone's hotspot before your turn. If both fail, play the backup video and talk over it.</p></td></tr>
+<tr><td>Time</td><td>It's past 5:30 and round 1 isn't fixed yet</td><td><p>Skip slides 6 and 7. Press <kbd>End</kbd> in the slides and close.</p></td></tr>
+<tr><td>Keys</td><td>Numbers do different things in each window</td><td><p>In the slides, a number jumps to that slide. In the city, a number breaks Hinjewadi. Look at the screen before you press.</p></td></tr>
+</tbody></table>
+
+<h2>Questions you may get</h2>
+<p><b>Is it real or an animation?</b> The cluster, the crash and the fix are real. The city is a picture of it, and it reads the cluster every second.</p>
+<p><b>Did Zeno know the answers?</b> It knows the app, and it knows what kinds of failures were on the list. It doesn't know which one you picked. It has to find that in the cluster.</p>
+<p><b>What stops it from changing things without asking?</b> Today, its instructions and one rule: one approved fix, then stop. In production I'd add a read-only account and give write access only after approval.</p>
+<p><b>Where does the 70% come from?</b> Google's SRE book, the introduction. It says "roughly 70% of outages are due to changes in a live system".</p>
+<p><b>What if it's wrong?</b> Then I say no. That's why there's a human in the loop.</p>
+<p><b>Did you build the city yourself?</b> I built it with Claude on top of an open source project called Fable Cities. The cluster part and the alerts are Zeno and me.</p>
+<p><b>Why not let Kubernetes restart the app?</b> It does. It restarts, fills up and dies again. Somebody has to find the reason.</p>
+
+<h2>The basics, in case someone asks</h2>
+<p>You don't say these on stage. They're here so a basic question doesn't catch you off guard.</p>
+<dl>
+<dt>SRE</dt><dd>Site reliability engineering. The name comes from Google, around 2003. You keep a service up by writing code instead of doing everything by hand: you measure how reliable it is, you get called when it breaks, you fix it, and you write down what happened so it doesn't happen again.</dd>
+<dt>On call</dt><dd>For a week or so, you're the person whose phone rings when the app breaks, day or night.</dd>
+<dt>Kubernetes</dt><dd>Software that runs apps in containers across many machines. You describe what you want, for example two copies of this app on this address, and it keeps it that way. It started at Google and has been open source since 2014.</dd>
+<dt>Cluster</dt><dd>The machines Kubernetes runs on. Mine is a small one inside Docker on this laptop, made with a tool called kind.</dd>
+<dt>Image and container</dt><dd>An image is the app packed up with everything it needs. A container is that image running. Break 3 points at an image that doesn't exist.</dd>
+<dt>Pod</dt><dd>The smallest thing Kubernetes runs, usually one container. Each bar under Hinjewadi is one pod, one copy of the app.</dd>
+<dt>Deployment</dt><dd>The instruction "keep two pods of this app running, with this image". Change it and Kubernetes swaps the pods.</dd>
+<dt>Service</dt><dd>One fixed address in front of the pods, so users don't need to know where each copy is. Break 2 points it at the wrong port.</dd>
+<dt>ConfigMap</dt><dd>Settings kept outside the app. The cache limit lives here. The memory crash and break 1 both change it.</dd>
+<dt>Health check</dt><dd>Kubernetes asks each copy "are you ready?" on a web address every two seconds. A copy that says no gets no users. Break 4 asks the wrong address.</dd>
+<dt>OOMKilled</dt><dd>Out of memory, killed. The app used more than its memory limit, 128 MB here, so it was stopped.</dd>
+<dt>Prometheus and alerts</dt><dd>Prometheus collects numbers from the apps every few seconds. An alert is a rule on those numbers. Ours says "Hinjewadi is unhealthy", and that's the only thing Zeno gets.</dd>
+<dt>SLO</dt><dd>How reliable you promise to be, for example 99.9% of requests work this month. That leaves about 43 minutes of downtime a month.</dd>
+<dt>Postmortem</dt><dd>After an outage you write down what happened and what you'll change. You don't blame a person.</dd>
+</dl>
+</body></html>
